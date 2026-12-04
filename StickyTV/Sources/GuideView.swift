@@ -5,8 +5,8 @@ private let favCat = "__fav", recentCat = "__recent", allCat = "__all"
 private let slot: TimeInterval = 30 * 60
 
 /// Live TV in guide mode, as on the Fire TV (the default): the highlighted programme's details and the preview window at
-/// the top, the categories, then the guide grid (channels down the left, programmes across two hours, the time along the
-/// top). ◀ ▶ (or a swipe across the grid) moves through time. Tap a programme to see it; tap one that's on now to watch
+/// the top; below, the categories down the left, then the guide grid (channel names, programmes across two hours, the
+/// time along the top). ◀ ▶ (or a swipe across the grid) moves through time. Tap a programme to see it; tap one that's on now to watch
 /// it in the preview, and again for full screen.
 struct GuideView: View {
     @EnvironmentObject var library: Library
@@ -34,11 +34,14 @@ struct GuideView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let windowLen: TimeInterval = geo.size.width > 640 ? 2 * 3600 : 1.5 * 3600
+            let windowLen: TimeInterval = geo.size.width - catW > 640 ? 2 * 3600 : 1.5 * 3600
             VStack(spacing: 0) {
                 top.frame(height: max(geo.size.height * 0.40, 130))
-                categoryBar
-                grid(windowLen: windowLen)
+                HStack(spacing: 0) {
+                    categoryColumn.frame(width: catW)
+                    Divider().overlay(Nova.line)
+                    grid(windowLen: windowLen)
+                }
             }
         }
         .background(Nova.bg.ignoresSafeArea())
@@ -91,12 +94,21 @@ struct GuideView: View {
         .padding(.leading, 14).padding(.trailing, 14).padding(.top, 24).padding(.bottom, 6)
     }
 
-    private var categoryBar: some View {
+    /// The categories, down the left of the channel names (as on the Fire TV).
+    private let catW: CGFloat = 132
+    private var categoryColumn: some View {
         ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(cats, id: \.0) { id, name in Chip(text: name, selected: id == cat) { cat = id }.id(id) }
-                }.padding(.horizontal, 14).padding(.vertical, 5)
+            ScrollView(showsIndicators: false) {
+                LazyVStack(alignment: .leading, spacing: 2) {
+                    ForEach(cats, id: \.0) { id, name in
+                        Button { cat = id } label: {
+                            Text(name).font(.system(size: 13, weight: id == cat ? .bold : .medium)).lineLimit(2).multilineTextAlignment(.leading)
+                                .foregroundStyle(id == cat ? Nova.accent : Nova.text)
+                                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 10).padding(.vertical, 9)
+                                .background(id == cat ? Nova.accent.opacity(0.13) : .clear, in: RoundedRectangle(cornerRadius: 10))
+                        }.buttonStyle(.plain).id(id)
+                    }
+                }.padding(.horizontal, 6).padding(.top, 4).padding(.bottom, 16)
             }
             .onAppear { proxy.scrollTo(cat, anchor: .center) }
         }
